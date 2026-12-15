@@ -21,6 +21,7 @@ const ALT_ON: &str = "\x1b[?1049h";
 const ALT_OFF: &str = "\x1b[?1049l";
 const HOME: &str = "\x1b[H";
 const CLEAR: &str = "\x1b[2J";
+const POLLIN: i16 = 0x0001;
 
 #[repr(C)]
 struct Termios {
@@ -151,7 +152,12 @@ fn get_wm() -> String {
     let wm = env::var("XDG_CURRENT_DESKTOP")
         .or_else(|_| env::var("DESKTOP_SESSION"))
         .unwrap_or_else(|_| {
-            if Command::new("pgrep").args(["-x", "mango"]).status().map(|s| s.success()).unwrap_or(false) {
+            if Command::new("pgrep")
+                .args(["-x", "mango"])
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+            {
                 "MangoWM".into()
             } else if env::var("WAYLAND_DISPLAY").is_ok() {
                 "Wayland".into()
@@ -159,7 +165,11 @@ fn get_wm() -> String {
                 "X11".into()
             }
         });
-    let proto = if env::var("WAYLAND_DISPLAY").is_ok() { "Wayland" } else { "X11" };
+    let proto = if env::var("WAYLAND_DISPLAY").is_ok() {
+        "Wayland"
+    } else {
+        "X11"
+    };
     let shell = env::var("SHELL")
         .ok()
         .and_then(|s| s.rsplit('/').next().map(String::from))
@@ -195,7 +205,11 @@ fn get_gpu() -> String {
             {
                 if let Some((_, desc)) = line.split_once(": ") {
                     let clean = if let (Some(a), Some(b)) = (desc.find('['), desc.rfind(']')) {
-                        if b > a { &desc[a + 1..b] } else { desc }
+                        if b > a {
+                            &desc[a + 1..b]
+                        } else {
+                            desc
+                        }
                     } else {
                         desc
                     };
@@ -246,7 +260,7 @@ fn read_cpu() -> (u64, u64) {
             let nums: Vec<u64> = first
                 .split_whitespace()
                 .skip(1)
-                .filter_map(|v| v.parse().ok())
+                .filter_map(|v| v.parse::<u64>().ok())
                 .collect();
             if nums.len() >= 5 {
                 let idle = nums[3] + nums[4];
@@ -286,7 +300,7 @@ fn get_mem() -> (f64, f64, f64, f64, f64, f64) {
         for line in txt.lines() {
             let mut it = line.split_whitespace();
             if let (Some(k), Some(v)) = (it.next(), it.next()) {
-                let val: f64 = v.parse().unwrap_or(0.0) / 1_048_576.0;
+                let val: f64 = v.parse::<f64>().unwrap_or(0.0) / 1_048_576.0;
                 match k {
                     "MemTotal:" => total = val,
                     "MemAvailable:" => avail = val,
@@ -317,220 +331,239 @@ fn get_disk() -> (f64, f64, f64) {
             }
         }
     }
-(0.0, 0.0, 0.0)
+    (0.0, 0.0, 0.0)
 }
+
 fn read_net() -> (u64, u64) {
-let mut rx = 0;
-let mut tx = 0;
-if let Ok(txt) = fs::read_to_string("/proc/net/dev") {
-for line in txt.lines().skip(2) {
-if let Some((iface, data)) = line.split_once(':') {
-if iface.trim() == "lo" {
-continue;
+    let mut rx = 0u64;
+    let mut tx = 0u64;
+    if let Ok(txt) = fs::read_to_string("/proc/net/dev") {
+        for line in txt.lines().skip(2) {
+            if let Some((iface, data)) = line.split_once(':') {
+                if iface.trim() == "lo" {
+                    continue;
+                }
+                let cols: Vec<&str> = data.split_whitespace().collect();
+                if cols.len() >= 9 {
+                    rx += cols[0].parse::<u64>().unwrap_or(0);
+                    tx += cols[8].parse::<u64>().unwrap_or(0);
+                }
+            }
+        }
+    }
+    (rx, tx)
 }
-let cols: Vec<&str> = data.split_whitespace().collect();
-if cols.len() >= 9 {
-rx += cols[0].parse::<u64>().unwrap_or(0);
-tx += cols[8].parse::<u64>().unwrap_or(0);
-}
-}
-}
-}
-(rx, tx)
-}
+
 fn fmt_rate(bps: f64) -> String {
-if bps < 1024.0 {
-format!("{:.0} B/s", bps)
-} else if bps < 1_048_576.0 {
-format!("{:.1} KB/s", bps / 1024.0)
-} else {
-format!("{:.2} MB/s", bps / 1_048_576.0)
+    if bps < 1024.0 {
+        format!("{:.0} B/s", bps)
+    } else if bps < 1_048_576.0 {
+        format!("{:.1} KB/s", bps / 1024.0)
+    } else {
+        format!("{:.2} MB/s", bps / 1_048_576.0)
+    }
 }
-}
+
 fn get_uptime() -> String {
-let sec = fs::read_to_string("/proc/uptime")
-.ok()
-.and_then(|s| s.split_whitespace().next()?.parse::<f64>().ok())
-.unwrap_or(0.0) as u64;
-let m = (sec / 60) % 60;
-let h = (sec / 3600) % 24;
-let d = sec / 86400;
-if d > 0 {
-format!("{}d {}h {}m", d, h, m)
-} else {
-format!("{}h {}m", h, m)
+    let sec = fs::read_to_string("/proc/uptime")
+        .ok()
+        .and_then(|s| s.split_whitespace().next()?.parse::<f64>().ok())
+        .unwrap_or(0.0) as u64;
+    let m = (sec / 60) % 60;
+    let h = (sec / 3600) % 24;
+    let d = sec / 86400;
+    if d > 0 {
+        format!("{}d {}h {}m", d, h, m)
+    } else {
+        format!("{}h {}m", h, m)
+    }
 }
-}
+
 fn visible_len(s: &str) -> usize {
-let mut len = 0;
-let mut in_esc = false;
-for ch in s.chars() {
-if in_esc {
-if ch == 'm' {
-in_esc = false;
+    let mut len = 0;
+    let mut in_esc = false;
+    for ch in s.chars() {
+        if in_esc {
+            if ch == 'm' {
+                in_esc = false;
+            }
+        } else if ch == '\x1b' {
+            in_esc = true;
+        } else {
+            len += if ch == '🌲' { 2 } else { 1 };
+        }
+    }
+    len
 }
-} else if ch == '\x1b' {
-in_esc = true;
-} else {
-len += if ch == '🌲' { 2 } else { 1 };
-}
-}
-len
-}
+
 fn pad_vis(s: &str, width: usize) -> String {
-let vlen = visible_len(s);
-format!("{}{}", s, " ".repeat(width.saturating_sub(vlen)))
+    let vlen = visible_len(s);
+    format!("{}{}", s, " ".repeat(width.saturating_sub(vlen)))
 }
+
 fn trunc(s: &str, max: usize) -> String {
-s.chars().take(max).collect()
+    s.chars().take(max).collect()
 }
+
 fn main() {
-let os_name = get_os();
-let kernel = get_kernel();
-let host = get_host();
-let wm = get_wm();
-let cpu_name = get_cpu();
-let gpu_name = get_gpu();
-let displays = get_displays();
-let (mut prev_idle, mut prev_tot) = read_cpu();
-let (mut prev_rx, mut prev_tx) = read_net();
-let mut prev_t = Instant::now();
-let _raw = RawMode::new();
-print!("{}{}{}", ALT_ON, HIDE_C, CLEAR);
-let _ = io::stdout().flush();
-let stdin_fd = io::stdin().as_raw_fd();
-let w = 68usize;
-loop {
-thread::sleep(Duration::from_millis(800));
-let now = Instant::now();
-let dt = now.duration_since(prev_t).as_secs_f64().max(0.1);
-prev_t = now;
-let (idle, tot) = read_cpu();
-let d_tot = tot.saturating_sub(prev_tot);
-let d_idle = idle.saturating_sub(prev_idle);
-let cpu_pct = if d_tot > 0 {
-(1.0 - (d_idle as f64 / d_tot as f64)) * 100.0
-} else {
-0.0
-};
-prev_idle = idle;
-prev_tot = tot;
-let (rx, tx) = read_net();
-let rx_rate = fmt_rate(rx.saturating_sub(prev_rx) as f64 / dt);
-let tx_rate = fmt_rate(tx.saturating_sub(prev_tx) as f64 / dt);
-prev_rx = rx;
-prev_tx = tx;
-let (m_used, m_tot, m_pct, s_used, s_tot, s_pct) = get_mem();
-let (d_used, d_tot_gb, d_pct) = get_disk();
-let temp = get_temp();
-let rows = [
-format!(
-"{}{}  🌲  FactFetch  ·  {}{}  {}·  up {}{}",
-SAGE,
-BOLD,
-host,
-RESET,
-DIM,
-get_uptime(),
-RESET
-),
-String::new(),
-format!("  {}OS{}       {}{}{}", DIM, RESET, MIST, trunc(&os_name, 54), RESET),
-format!("  {}Kernel{}   {}{}{}", DIM, RESET, MIST, trunc(&kernel, 54), RESET),
-format!("  {}WM{}       {}{}{}", DIM, RESET, MIST, trunc(&wm, 54), RESET),
-format!("  {}CPU{}      {}{}{}", DIM, RESET, MIST, trunc(&cpu_name, 54), RESET),
-format!("  {}GPU{}      {}{}{}", DIM, RESET, MIST, trunc(&gpu_name, 54), RESET),
-format!("  {}Display{}  {}{}{}", DIM, RESET, MIST, trunc(&displays, 54), RESET),
-String::new(),
-format!(
-"  {}CPU{}      {}  {}{}{:5.1}%{}{}",
-DIM,
-RESET,
-bar(cpu_pct, 26),
-color_for(cpu_pct),
-BOLD,
-cpu_pct,
-RESET,
-temp
-),
-format!(
-"  {}RAM{}      {}  {}{}{:4.1}{}/{:.1} GB ({:.0}%){}",
-DIM,
-RESET,
-bar(m_pct, 26),
-color_for(m_pct),
-BOLD,
-m_used,
-DIM,
-m_tot,
-m_pct,
-RESET
-),
-format!(
-"  {}Swap{}     {}  {}{}{:4.1}{}/{:.1} GB ({:.0}%){}",
-DIM,
-RESET,
-bar(s_pct, 26),
-color_for(s_pct),
-BOLD,
-s_used,
-DIM,
-s_tot,
-s_pct,
-RESET
-),
-format!(
-"  {}Disk /{}   {}  {}{}{:4.0}{}/{:.0} GB ({:.0}%){}",
-DIM,
-RESET,
-bar(d_pct, 26),
-color_for(d_pct),
-BOLD,
-d_used,
-DIM,
-d_tot_gb,
-d_pct,
-RESET
-),
-String::new(),
-format!(
-"  {}Net{}      {}↓ {:<12}{}  {}↑ {:<12}{}     {}[q to quit]{}",
-DIM, RESET, SAGE, rx_rate, RESET, MIST, tx_rate, RESET, DIM, RESET
-),
-];
-let (cols, lines_h) = term_size();
-let top_pad = lines_h.saturating_sub(rows.len() + 2) / 2;
-let left_pad = " ".repeat(cols.saturating_sub(w + 2) / 2);
-let mut frame = String::with_capacity(4096);
-frame.push_str(HOME);
-frame.push_str(&"\n".repeat(top_pad));
-frame.push_str(&format!("{}{}╭{}╮{}\n", left_pad, BORDER, "─".repeat(w), RESET));
-for r in &rows {
-frame.push_str(&format!(
-"{}{}│{}{}{}│{}\n",
-left_pad,
-BORDER,
-RESET,
-pad_vis(r, w),
-BORDER,
-RESET
-));
-}
-frame.push_str(&format!("{}{}╰{}╯{}", left_pad, BORDER, "─".repeat(w), RESET));
-print!("{}", frame);
-let _ = io::stdout().flush();
-let mut pfd = PollFd {
-fd: stdin_fd,
-events: 0x0001,
-revents: 0,
-};
-if unsafe { poll(&mut pfd, 1, 0) } > 0 {
-let mut buf = [0u8; 1];
-if io::stdin().read(&mut buf).unwrap_or(0) == 1
-&& matches!(buf[0], b'q' | b'Q' | 0x1b | 0x03)
-{
-break;
-}
-}
-}
+    let os_name = get_os();
+    let kernel = get_kernel();
+    let host = get_host();
+    let wm = get_wm();
+    let cpu_name = get_cpu();
+    let gpu_name = get_gpu();
+    let displays = get_displays();
+
+    let (mut prev_idle, mut prev_tot) = read_cpu();
+    let (mut prev_rx, mut prev_tx) = read_net();
+    let mut prev_t = Instant::now();
+
+    let _raw = RawMode::new();
+    print!("{}{}{}", ALT_ON, HIDE_C, CLEAR);
+    let _ = io::stdout().flush();
+
+    let stdin_fd = io::stdin().as_raw_fd();
+    let w = 68usize;
+
+    loop {
+        thread::sleep(Duration::from_millis(800));
+        let now = Instant::now();
+        let dt = now.duration_since(prev_t).as_secs_f64().max(0.1);
+        prev_t = now;
+
+        let (idle, tot) = read_cpu();
+        let d_tot = tot.saturating_sub(prev_tot);
+        let d_idle = idle.saturating_sub(prev_idle);
+        let cpu_pct = if d_tot > 0 {
+            (1.0 - (d_idle as f64 / d_tot as f64)) * 100.0
+        } else {
+            0.0
+        };
+        prev_idle = idle;
+        prev_tot = tot;
+
+        let (rx, tx) = read_net();
+        let rx_rate = fmt_rate(rx.saturating_sub(prev_rx) as f64 / dt);
+        let tx_rate = fmt_rate(tx.saturating_sub(prev_tx) as f64 / dt);
+        prev_rx = rx;
+        prev_tx = tx;
+
+        let (m_used, m_tot, m_pct, s_used, s_tot, s_pct) = get_mem();
+        let (d_used, d_tot_gb, d_pct) = get_disk();
+        let temp = get_temp();
+
+        let rows = [
+            format!(
+                "{}{}  🌲  FactFetch  ·  {}{}  {}·  up {}{}",
+                SAGE,
+                BOLD,
+                host,
+                RESET,
+                DIM,
+                get_uptime(),
+                RESET
+            ),
+            String::new(),
+            format!("  {}OS{}       {}{}{}", DIM, RESET, MIST, trunc(&os_name, 54), RESET),
+            format!("  {}Kernel{}   {}{}{}", DIM, RESET, MIST, trunc(&kernel, 54), RESET),
+            format!("  {}WM{}       {}{}{}", DIM, RESET, MIST, trunc(&wm, 54), RESET),
+            format!("  {}CPU{}      {}{}{}", DIM, RESET, MIST, trunc(&cpu_name, 54), RESET),
+            format!("  {}GPU{}      {}{}{}", DIM, RESET, MIST, trunc(&gpu_name, 54), RESET),
+            format!("  {}Display{}  {}{}{}", DIM, RESET, MIST, trunc(&displays, 54), RESET),
+            String::new(),
+            format!(
+                "  {}CPU{}      {}  {}{}{:5.1}%{}{}",
+                DIM,
+                RESET,
+                bar(cpu_pct, 26),
+                color_for(cpu_pct),
+                BOLD,
+                cpu_pct,
+                RESET,
+                temp
+            ),
+            format!(
+                "  {}RAM{}      {}  {}{}{:4.1}{}/{:.1} GB ({:.0}%){}",
+                DIM,
+                RESET,
+                bar(m_pct, 26),
+                color_for(m_pct),
+                BOLD,
+                m_used,
+                DIM,
+                m_tot,
+                m_pct,
+                RESET
+            ),
+            format!(
+                "  {}Swap{}     {}  {}{}{:4.1}{}/{:.1} GB ({:.0}%){}",
+                DIM,
+                RESET,
+                bar(s_pct, 26),
+                color_for(s_pct),
+                BOLD,
+                s_used,
+                DIM,
+                s_tot,
+                s_pct,
+                RESET
+            ),
+            format!(
+                "  {}Disk /{}   {}  {}{}{:4.0}{}/{:.0} GB ({:.0}%){}",
+                DIM,
+                RESET,
+                bar(d_pct, 26),
+                color_for(d_pct),
+                BOLD,
+                d_used,
+                DIM,
+                d_tot_gb,
+                d_pct,
+                RESET
+            ),
+            String::new(),
+            format!(
+                "  {}Net{}      {}↓ {:<12}{}  {}↑ {:<12}{}     {}[q to quit]{}",
+                DIM, RESET, SAGE, rx_rate, RESET, MIST, tx_rate, RESET, DIM, RESET
+            ),
+        ];
+
+        let (cols, lines_h) = term_size();
+        let top_pad = lines_h.saturating_sub(rows.len() + 2) / 2;
+        let left_pad = " ".repeat(cols.saturating_sub(w + 2) / 2);
+
+        let mut frame = String::with_capacity(4096);
+        frame.push_str(HOME);
+        frame.push_str(&"\n".repeat(top_pad));
+        frame.push_str(&format!("{}{}╭{}╮{}\n", left_pad, BORDER, "─".repeat(w), RESET));
+        for r in &rows {
+            frame.push_str(&format!(
+                "{}{}│{}{}{}│{}\n",
+                left_pad,
+                BORDER,
+                RESET,
+                pad_vis(r, w),
+                BORDER,
+                RESET
+            ));
+        }
+        frame.push_str(&format!("{}{}╰{}╯{}", left_pad, BORDER, "─".repeat(w), RESET));
+
+        print!("{}", frame);
+        let _ = io::stdout().flush();
+
+        let mut pfd = PollFd {
+            fd: stdin_fd,
+            events: POLLIN,
+            revents: 0,
+        };
+        if unsafe { poll(&mut pfd, 1, 0) } > 0 {
+            let mut buf = [0u8; 1];
+            if io::stdin().read(&mut buf).unwrap_or(0) == 1
+                && matches!(buf[0], b'q' | b'Q' | 0x1b | 0x03)
+            {
+                break;
+            }
+        }
+    }
 }
