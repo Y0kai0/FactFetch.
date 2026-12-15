@@ -1,9 +1,9 @@
 # 🌲 FactFetch (Vibe coded entirely)
 
-![FactFetch Preview](preview.jpg)
+![FactFetch Preview](preview2.jpg)
 
 ### Resource Footprint (`2.5 MB` RAM · `0.0%` CPU)
-![FactFetch Resource Usage](preview2.jpg)
+![FactFetch Resource Usage](preview.jpg)
 
 A fast, minimalist, zero-dependency real-time TUI system monitor & hardware spec viewer written in pure Rust (`2.5 MB` RAM · `0.0%` CPU).
 
