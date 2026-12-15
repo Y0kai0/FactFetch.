@@ -1,2 +1,1 @@
-*.rs linguist-language=Rust
-src/*.rs linguist-language=Rust
+*.rs linguist-language=rust

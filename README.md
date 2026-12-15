@@ -21,7 +21,7 @@ mkdir -p ~/.local/bin && curl -fsSL "https://github.com/Y0kai0/FactFetch./releas
 ## Build From Source (Any Architecture — Requires `rustc`)
 
 ```sh
-rm -rf /tmp/ff && git clone --depth 1 https://github.com/Y0kai0/FactFetch. /tmp/ff && mkdir -p ~/.local/bin && rustc -O -C strip=symbols /tmp/ff/factfetch.rs -o ~/.local/bin/factfetch && rm -rf /tmp/ff && ~/.local/bin/factfetch
+rm -rf /tmp/ff && git clone --depth 1 https://github.com/Y0kai0/FactFetch. /tmp/ff && mkdir -p ~/.local/bin && rustc -O -C strip=symbols /tmp/ff/src/main.rs -o ~/.local/bin/factfetch && rm -rf /tmp/ff && ~/.local/bin/factfetch
 ```
 
 Make sure `~/.local/bin` is in your `PATH`, then run `factfetch` anytime. Press `q` or `Esc` to quit.
