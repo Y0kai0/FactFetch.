@@ -1,8 +1,11 @@
 # 🌲 FactFetch (Vibe coded entirely)
 
-![FactFetch Preview](preview.png)
+![FactFetch Preview](preview.jpg)
 
-A fast, minimalist, zero-dependency real-time TUI system monitor & hardware spec viewer written in pure Rust (`~1.5 MB` RAM).
+### Resource Footprint (`2.5 MB` RAM · `0.0%` CPU)
+![FactFetch Resource Usage](preview2.jpg)
+
+A fast, minimalist, zero-dependency real-time TUI system monitor & hardware spec viewer written in pure Rust (`2.5 MB` RAM · `0.0%` CPU).
 
 ## Features
 - **Real-Time Live Gauges:** CPU, RAM, Swap, Disk, and Network rates updating every `0.8s`
