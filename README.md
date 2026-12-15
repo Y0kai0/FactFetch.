@@ -1,5 +1,7 @@
 # 🌲 FactFetch
 
+![FactFetch Preview](preview.png)
+
 A fast, minimalist, zero-dependency real-time TUI system monitor & hardware spec viewer written in pure Rust (`~1.5 MB` RAM).
 
 ## Features
