@@ -1,4 +1,4 @@
-# 🌲 FactFetch
+# 🌲 FactFetch (Vibe coded entirely)
 
 ![FactFetch Preview](preview.png)
 
