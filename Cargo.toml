@@ -1,0 +1,11 @@
+[package]
+name = "factfetch"
+version = "1.0.0"
+edition = "2021"
+description = "A fast, minimalist, zero-dependency real-time TUI system monitor & hardware spec viewer."
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
