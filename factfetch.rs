@@ -330,8 +330,8 @@ continue;
 }
 let cols: Vec<&str> = data.split_whitespace().collect();
 if cols.len() >= 9 {
-rx += cols[0].parse::().unwrap_or(0);
-tx += cols[8].parse::().unwrap_or(0);
+rx += cols[0].parse::<u64>().unwrap_or(0);
+tx += cols[8].parse::<u64>().unwrap_or(0);
 }
 }
 }
@@ -350,7 +350,7 @@ format!("{:.2} MB/s", bps / 1_048_576.0)
 fn get_uptime() -> String {
 let sec = fs::read_to_string("/proc/uptime")
 .ok()
-.and_then(|s| s.split_whitespace().next()?.parse::().ok())
+.and_then(|s| s.split_whitespace().next()?.parse::<f64>().ok())
 .unwrap_or(0.0) as u64;
 let m = (sec / 60) % 60;
 let h = (sec / 3600) % 24;
@@ -521,7 +521,7 @@ print!("{}", frame);
 let _ = io::stdout().flush();
 let mut pfd = PollFd {
 fd: stdin_fd,
-events: POLLIN,
+events: 0x0001,
 revents: 0,
 };
 if unsafe { poll(&mut pfd, 1, 0) } > 0 {
